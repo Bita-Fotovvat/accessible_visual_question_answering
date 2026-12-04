@@ -1,0 +1,20 @@
+{
+  "lora": {
+    "chosen": "int8_all",
+    "threshold": 0.08,
+    "dev_AP": {
+      "int8_all": 0.9471642755926235,
+      "int8_encoders": 0.9473610260324328
+    },
+    "rule": "highest dev AP; int8_all kept if within 0.002 AP"
+  },
+  "frozen": {
+    "chosen": "int8_all",
+    "threshold": 0.29,
+    "dev_AP": {
+      "int8_all": 0.9371886819442394,
+      "int8_encoders": 0.9351196501919747
+    },
+    "rule": "highest dev AP; int8_all kept if within 0.002 AP"
+  }
+}

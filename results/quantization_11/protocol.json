@@ -1,0 +1,21 @@
+{
+  "split": "official VizWiz val.json, 4,319 examples (held-out test in Notebook 07)",
+  "checkpoints": {
+    "lora": "/content/drive/MyDrive/VQA-Project/results/clip_multitask_lora_v2/lora/full/best_trainable.pt",
+    "frozen": "/content/drive/MyDrive/VQA-Project/results/clip_multitask_lora_v2/frozen/full/best_trainable.pt"
+  },
+  "quantization": "torch.ao.quantization.quantize_dynamic on all nn.Linear layers, qint8 weights, dynamic per-batch activation quantization; LoRA merged into base weights first",
+  "not_quantized": "patch-embedding Conv2d, token/position embeddings, LayerNorms",
+  "thresholds": "fixed from each run threshold.json; not retuned",
+  "latency": "batch size 1, forward pass only, 50 fixed examples x 3 repeats after 5 warm-up calls; median and p90",
+  "image_preprocessing_ms_median": 14.360395999915454,
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "threads": 2,
+    "quant_engine": "x86",
+    "torch": "2.14.1+cpu",
+    "python": "3.13.18"
+  },
+  "seed": 740,
+  "scorer": "project simple VQA-style scorer (not the official VizWiz evaluator)"
+}

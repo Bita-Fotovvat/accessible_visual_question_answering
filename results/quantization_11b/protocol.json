@@ -1,0 +1,41 @@
+{
+  "purpose": "fix the INT8 answerability shift found in Notebook 11 without using test data for any choice",
+  "development_split": "train.json, stratified 90/10, seed 740 (2,053 examples, matches Notebook 07)",
+  "fp32_dev_reference": "Notebook 07 development_predictions.csv",
+  "candidates": {
+    "int8_all": "dynamic INT8 on every nn.Linear",
+    "int8_encoders": "dynamic INT8 on CLIP encoders; heads FP32"
+  },
+  "threshold_rule": "Notebook 07 rule: maximize answerable F1 on np.linspace(0.05, 0.95, 91), development only",
+  "selection_rule": "highest development AP; int8_all kept if within 0.002 AP",
+  "decisions": {
+    "lora": {
+      "chosen": "int8_all",
+      "threshold": 0.08,
+      "dev_AP": {
+        "int8_all": 0.9471642755926235,
+        "int8_encoders": 0.9473610260324328
+      },
+      "rule": "highest dev AP; int8_all kept if within 0.002 AP"
+    },
+    "frozen": {
+      "chosen": "int8_all",
+      "threshold": 0.29,
+      "dev_AP": {
+        "int8_all": 0.9371886819442394,
+        "int8_encoders": 0.9351196501919747
+      },
+      "rule": "highest dev AP; int8_all kept if within 0.002 AP"
+    }
+  },
+  "test": "official val.json (4,319), chosen version run once; FP32 and Notebook 11 INT8 rows read from saved files",
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "threads": 2,
+    "quant_engine": "x86",
+    "torch": "2.14.1+cpu",
+    "python": "3.13.18"
+  },
+  "seed": 740,
+  "scorer": "project simple VQA-style scorer, not the official VizWiz evaluator"
+}
