@@ -1,12 +1,3 @@
-"""Audit saved VizWiz CLIP runs and export their reproducibility evidence.
-
-Run in the Colab environment after mounting the McMaster Drive. This script
-does not train, download, or modify model artifacts. It reads the source
-annotations and saved run folders, then writes a compact manifest alongside
-the results. Development IDs come from the saved Notebook 07 prediction CSVs;
-fit IDs are the remaining IDs in train.json.
-"""
-
 from __future__ import annotations
 
 import csv
