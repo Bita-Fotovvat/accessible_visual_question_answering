@@ -1,20 +1,3 @@
-"""Cross-check saved VizWiz answer predictions against the released API scorer.
-
-This script evaluates answer agreement only. It does not run image inference,
-compute answerability AP, or modify model outputs. The official API ZIP, its
-vqaEval.py member, the validation annotations, and saved prediction artifacts
-must be available locally (Google Drive paths are suitable in Colab).
-
-Example:
-    python notebooks/11_official_vizwiz_scoring_crosscheck.py \
-      --annotations /content/drive/MyDrive/VQA-Project/data/Annotations/val.json \
-      --api-source /content/drive/MyDrive/VQA-Project/results/official_style_evaluation/vqaEval.py \
-      --question-only-csv /content/drive/MyDrive/VQA-Project/results/question_only/validation_predictions.csv \
-      --blip-jsonl /content/drive/MyDrive/VQA-Project/results/blip_pretrained/predictions_blip_vqa_base.jsonl \
-      --robustness-csv /content/drive/MyDrive/VQA-Project/results/clip_multitask_lora_v2/robustness_08/per_image_predictions.csv \
-      --output-dir /content/drive/MyDrive/VQA-Project/results/official_style_evaluation
-"""
-
 from __future__ import annotations
 
 import argparse
