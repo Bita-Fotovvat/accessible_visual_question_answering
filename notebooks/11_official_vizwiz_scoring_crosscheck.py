@@ -165,7 +165,6 @@ def main():
         official_rows, project_rows, simple_rows = [], [], []
         for image, pred in predictions.items():
             answers = references[image]
-            # Match the official API's answer path exactly.
             official_pred = official.processDigitArticle(official.processPunctuation(str(pred)))
             official_rows.append(scorer_score(official_pred, answers, str))
             project_rows.append(notebook_score(str(pred), answers, project_norm))
