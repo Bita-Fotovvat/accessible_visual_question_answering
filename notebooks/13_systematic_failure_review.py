@@ -1,9 +1,3 @@
-"""Summarize saved robustness predictions by answerability and answer quality.
-
-Post-processing only: this script reads saved predictions and the six
-preselected paired examples. It does not load images/checkpoints or run models.
-"""
-
 from __future__ import annotations
 
 import argparse
