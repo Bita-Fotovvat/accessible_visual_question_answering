@@ -33,6 +33,7 @@ We start with text-only and pretrained BLIP baselines, then implement supervised
 - Increasing vocabulary size from 500 to 5000 increased answerable validation target coverage from **45.98% to 63.22%**, but exact accuracy improved only from **18.20% to 19.84%** in the separate frozen-feature experiment.
 - Larger vocabularies introduce many rare classes. Better coverage does not automatically translate into better answer prediction.
 - The core model comparison, saved-run diagnostics, multitask vocabulary experiment, robustness/calibration analysis, paired t-SNE analysis, saved-run audit, and systematic failure-case review are complete. The released answer scorer matches Notebook 05 on every example across 14 saved prediction sets, including all eight Frozen/LoRA robustness conditions and the original three Notebook 07 prediction files. Their saved answerability metrics and threshold decisions also reproduce.
+- Post-training INT8 quantization made CLIP + LoRA 2.6× smaller (613 MB to 237 MB) and 1.7× faster per photo on CPU (249 ms to 145 ms), at a cost of 0.018 answerability AP (0.947 to 0.929). With the FP32 threshold the INT8 model abstained more, which raised overall VQA-style score to 43.83%; this rise comes from abstention credit, not better answers. A development-split check showed the AP loss comes from the quantized CLIP encoders, not the prediction heads.
 
 VQA-style scores are not leaderboard submissions. The released answer scorer has been checked on archived baselines, all eight Frozen/LoRA robustness conditions, and all three original Notebook 07 prediction files from Drive. The original files reproduce the logged 19.66%, 39.83%, and 39.12% answer scores, with zero per-example differences from Notebook 05. These files remain in McMaster Drive rather than the repository.
 
@@ -165,7 +166,9 @@ This is the Drive layout expected by the notebooks. The dataset, images, and tra
 | 10 (gradient stability) | FP16 versus FP32 diagnostic | Completed on a small subset; not a full-run stability proof |
 | 10 (t-SNE) | Paired representation visualization | Completed; descriptive only |
 | 11 | Official scoring cross-check | Completed for 14 prediction sets, including all eight robustness conditions and all three original Notebook 07 runs |
+| 11a | INT8 dynamic quantization (FP32 vs INT8 on CPU) | Completed on official validation; nothing tuned on it | | 11b | INT8 follow-up on the development split | Completed; fix chosen on development, then one test run |
 | 12 | Saved-run reproducibility audit | Completed in McMaster Colab; [manifest snapshot](results/reproducibility_manifest.json) is preserved locally; [script](notebooks/12_reproducibility_audit.py) can rerun and add source annotation hashes |
+| 12a | Demo for the presentation video | Completed; illustrative only, changes no result |
 
 For a fresh reproduction, follow [REPRODUCIBILITY_GUIDE.md](REPRODUCIBILITY_GUIDE.md): first run the Notebook 12 audit script against the saved Drive artifacts, then train Notebook 07 only when those artifacts are unavailable or a deliberate rerun is intended. The Dec 3 saved-run audit has already run; the local manifest is its snapshot. The current script is a reproducible implementation that additionally hashes source annotations, but it has not yet been rerun from this checkout. Run Notebook 11 on the original full-run predictions for final score verification. Notebook 01b is an independent exploratory branch and uses the validation split descriptively; do not use it as a new selection set. Notebook 09 is completed and its K=500 decision is recorded.
 
@@ -405,6 +408,79 @@ The course handout (pages 2, 7 and 10) requires a downloaded model trained local
 | Hardware, training/inference runtime and memory | Existing partial measurements; audit and complete missing resource evidence |
 | Reproducible setup, sources, splits and saved results | Guide and audit snapshot are present; exact rerun remains limited by Drive-only data/checkpoints, an unpinned training environment, and incomplete original runtime records |
 | Member contributions and AI assistance | Complete before submission |
+
+### 11a — INT8 dynamic quantization
+
+`11a_int8_quantization.ipynb`
+
+**Goal:** measure how much smaller and faster the trained models get with INT8, and what accuracy it costs. VizWiz users ask from their phones, so on-device size and speed matter.
+
+1. Load the saved Notebook 07 checkpoints (`best_trainable.pt`), answer vocabulary and thresholds for the frozen and LoRA runs.
+2. For LoRA, merge the adapters into the CLIP weights with `merge_and_unload()` and check that outputs do not change.
+3. Apply PyTorch dynamic INT8 quantization (`torch.ao.quantization.quantize_dynamic`) to every `nn.Linear` layer. Embeddings, the patch convolution and LayerNorms stay in FP32. No retraining.
+4. Compare FP32 and INT8 on the same CPU, with the same cached inputs: saved model size, single-photo latency (median and p90), batch throughput, all Notebook 07 metrics, and how often INT8 gives a different final output.
+5. Check that the rebuilt FP32 scores match Notebook 07's saved `test_metrics.json`.
+
+The quantization recipe and thresholds were fixed before running. Nothing is selected on official validation.
+
+**Results (CLIP + LoRA, 4,319 official validation examples, Colab CPU, 2 threads):**
+
+| Metric | FP32 | INT8 |
+| --- | ---: | ---: |
+| Model size | 613 MB | 237 MB |
+| Latency per photo (median) | 257 ms | 137 ms |
+| Answerability AP | 0.9471 | 0.9294 |
+| Fraction answered (τ = 0.24) | 76.4% | 64.5% |
+| Overall VQA-style | 39.12% | 43.83% |
+| Same final output as FP32 | | 61.0% |
+
+The rebuilt FP32 model reproduces Notebook 07 exactly. INT8 lowered answerability probabilities, so with the FP32 threshold it abstained more often. The higher overall score comes from abstention credit (the same effect as the constant "unanswerable" baseline), while AP, F1 and error among answered all got worse. The frozen model showed the same pattern (AP 0.937 to 0.920).
+
+**Expected outputs:** `results/quantization_11/` — `fp32_vs_int8_metrics.csv`, `int8_summary.csv`, `per_image_predictions.csv`, `protocol.json`, `summary.md`.
+
+**Status:** completed. A GPU is not needed; INT8 layers run on CPU only.
+
+### 11b — INT8 follow-up on the development split
+
+`11b_int8_dev_calibration.ipynb`
+
+**Goal:** try to fix the INT8 confidence shift found in 11a without using official validation for any choice.
+
+1. Recreate the Notebook 07 development split (2,053 training examples, stratified, seed 740) and confirm it matches Notebook 07's saved development predictions.
+2. Test two INT8 versions on development data: `int8_all` (11a's recipe) and `int8_encoders` (only the CLIP encoders quantized, both heads kept in FP32).
+3. For each version, re-select the answerability threshold on development data with Notebook 07's rule (best answerable F1 on a 0.05 to 0.95 grid).
+4. Choose a version with a rule written before running: higher development AP wins; keep `int8_all` if it is within 0.002 AP because it is smaller.
+5. Run only the chosen version once on official validation. FP32 and 11a INT8 results are read from saved files. FP32 latency is re-timed in the same session for a fair speed comparison.
+
+**Development results (CLIP + LoRA):** FP32 AP 0.962, `int8_all` 0.947, `int8_encoders` 0.947. Keeping the heads in FP32 does not help, so the AP loss comes from quantizing the encoders. `int8_all` was chosen with a new threshold of 0.08.
+
+**Test results (CLIP + LoRA, same session):**
+
+| Metric | FP32 | INT8, FP32 threshold (11a) | INT8, development threshold (11b) |
+| --- | ---: | ---: | ---: |
+| Latency per photo (median) | 249 ms | | 145 ms |
+| Answerability AP | 0.9471 | 0.9294 | 0.9294 |
+| Fraction answered | 76.4% | 64.5% | 81.5% |
+| Answerable-only VQA-style | 27.85% | 29.10% | 24.68% |
+| Overall VQA-style | 39.12% | 43.83% | 32.42% |
+
+The new threshold removes the extra abstention but overshoots, and it cannot recover the AP loss because a threshold does not change the ranking. Recovering it would need quantization-aware training or keeping the most sensitive encoder layers in higher precision.
+
+**Expected outputs:** `results/quantization_11b/` — `dev_comparison.csv`, `decision.json`, `test_final_comparison.csv`, `test_per_image_predictions.csv`, `protocol.json`, `summary.md`.
+
+**Status:** completed. 11a does not need to be rerun first.
+
+### 12a — Demo for the presentation video
+
+`12a_demo.ipynb`
+
+**Goal:** show the trained CLIP + LoRA model on single VizWiz photos for the presentation video.
+
+Five scenes: a clear photo it answers (thermostat, "75"), a useless photo where it says it can't tell, the clear photo with increasing blur, one honest mistake ("pepsi" from the back of a bottle), and FP32 vs INT8 on the same photo with size and timing.
+
+Runs locally on CPU from the saved Notebook 07 checkpoint, with no online API. The photos come from official validation, but the notebook only displays examples and changes no model, threshold or result. Single-photo timings on a shared Colab CPU vary between runs; the report uses the controlled 11b measurement.
+
+**Status:** completed; used to record the demo video.
 
 ### Finalization checklist
 
